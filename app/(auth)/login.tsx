@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Ionicons } from '@expo/vector-icons'
 import { supabase } from '@/lib/supabase'
+import { completeNativeOAuthSignIn } from '@/lib/nativeOAuth'
 import { track } from '@/lib/analytics'
 import { ACCENT, ACCENT_DIM, ACCENT_BORDER, BG, SURFACE, BORDER, ERROR, ERROR_DIM, TEXT_SECONDARY } from '@/lib/theme'
 import { APP_NAME, APP_SCHEME } from '@/lib/constants'
@@ -199,19 +200,8 @@ export default function LoginScreen() {
     setError(null)
     try {
       const redirectTo = `${APP_SCHEME}://auth/callback`
-      const { data, error: err } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo, skipBrowserRedirect: true },
-      })
-      if (err) throw err
-      if (!data.url) throw new Error('No OAuth URL returned.')
-
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo)
-      if (result.type === 'success') {
-        const { error: sessionErr } = await supabase.auth.exchangeCodeForSession(result.url)
-        if (sessionErr) throw sessionErr
-        // _layout.tsx auth guard handles navigation automatically
-      }
+      await completeNativeOAuthSignIn(provider, redirectTo, supabase.auth, WebBrowser.openAuthSessionAsync)
+      // _layout.tsx auth guard handles navigation automatically
     } catch (e: any) {
       setError(e?.message ?? `${provider === 'google' ? 'Google' : 'Apple'} sign-in failed.`)
     } finally {
